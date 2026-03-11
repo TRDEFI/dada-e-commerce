@@ -1,0 +1,349 @@
+{% comment %}
+  Enhanced Product Page Template for Shopify
+  Compatible with Shopify 2.0 themes
+{% endcomment %}
+
+{% assign current_variant = product.selected_or_first_available_variant %}
+{% assign featured_image = current_variant.featured_image | default: product.featured_image %}
+
+{% comment %} SEO Structured Data {% endcomment %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "Product",
+  "name": {{ product.title | json }},
+  "url": {{ shop.url | append: product.url | json }},
+  {% if featured_image %}
+    "image": [{{ featured_image | image_url: width: 1200 | prepend: 'https:' | json }}],
+  {% endif %}
+  "description": {{ product.description | strip_html | truncatewords: 50 | json }},
+  "sku": {{ current_variant.sku | json }},
+  "brand": { "@type": "Brand", "name": {{ product.vendor | default: shop.name | json }} },
+  "offers": {
+    "@type": "Offer",
+    "url": {{ shop.url | append: product.url | json }},
+    "priceCurrency": {{ cart.currency.iso_code | json }},
+    "price": {{ current_variant.price | divided_by: 100.0 | json }},
+    "availability": "https://schema.org/{% if current_variant.available %}InStock{% else %}OutOfStock{% endif %}",
+    "itemCondition": "https://schema.org/NewCondition"
+  }
+}
+</script>
+
+<section class="product-section">
+  <div class="product-container">
+    
+    {% comment %} Breadcrumb {% endcomment %}
+    <nav class="breadcrumb">
+      <ol>
+        <li><a href="{{ routes.root_url }}">Home</a></li>
+        <li>/</li>
+        <li><span class="current">{{ product.title }}</span></li>
+      </ol>
+    </nav>
+    
+    <div class="product-grid">
+      {% comment %} Product Gallery {% endcomment %}
+      <div class="product-gallery">
+        <div class="gallery-main">
+          <div class="main-image-wrapper">
+            <img id="ProductMainImage" src="{{ featured_image | image_url: width: 1200 }}" 
+                 alt="{{ featured_image.alt | escape }}" class="main-image" loading="eager">
+            
+            {% comment %} Badges {% endcomment %}
+            <div class="product-badges">
+              {% if product.compare_at_price > product.price %}
+                <span class="badge badge-sale">SAVE {{ product.compare_at_price | minus: product.price | times: 100 | divided_by: product.compare_at_price }}%</span>
+              {% endif %}
+              <span class="badge badge-bestseller">BESTSELLER</span>
+            </div>
+          </div>
+        </div>
+        
+        {% comment %} Thumbnails {% endcomment %}
+        {% if product.images.size > 1 %}
+          <div class="gallery-thumbnails">
+            {% for image in product.images %}
+              <button class="thumbnail{% if forloop.first %} active{% endif %}" 
+                      data-image-src="{{ image | image_url: width: 1200 }}">
+                <img src="{{ image | image_url: width: 200 }}" alt="{{ image.alt | escape }}" loading="lazy">
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      
+      {% comment %} Product Info {% endcomment %}
+      <div class="product-info">
+        
+        {% comment %} Reviews {% endcomment %}
+        <div class="reviews-summary">
+          <div class="star-rating">★★★★★</div>
+          <span class="reviews-count">4.8 (127 reviews)</span>
+        </div>
+        
+        <h1 class="product-title">{{ product.title }}</h1>
+        
+        {% comment %} Price {% endcomment %}
+        <div class="product-price">
+          <span class="current-price">{{ current_variant.price | money }}</span>
+          {% if current_variant.compare_at_price > current_variant.price %}
+            <span class="compare-price">{{ current_variant.compare_at_price | money }}</span>
+            <span class="savings-badge">SAVE {{ current_variant.compare_at_price | minus: current_variant.price | times: 100 | divided_by: current_variant.compare_at_price }}%</span>
+          {% endif %}
+        </div>
+        
+        {% comment %} Trust Badges {% endcomment %}
+        <div class="trust-badges">
+          <div class="trust-badge">🚚 Free Shipping £50+</div>
+          <div class="trust-badge">↩️ 30-Day Returns</div>
+          <div class="trust-badge">🔒 Secure Checkout</div>
+        </div>
+        
+        {% comment %} Short Description {% endcomment %}
+        <div class="product-short-description">
+          {{ product.description | strip_html | truncatewords: 30 }}
+        </div>
+        
+        {% comment %} Product Form {% endcomment %}
+        {% form 'product', product, id: 'ProductForm', class: 'product-form' %}
+          
+          {% comment %} Variant Selectors {% endcomment %}
+          {% unless product.has_only_default_variant %}
+            <div class="variant-selectors">
+              {% for option in product.options_with_values %}
+                <div class="option-selector">
+                  <label class="option-label">{{ option.name }}: <span class="option-value">{{ option.selected_value }}</span></label>
+                  
+                  {% if option.name == 'Color' or option.name == 'Colour' %}
+                    <div class="color-swatches">
+                      {% for value in option.values %}
+                        <button type="button" class="color-swatch{% if option.selected_value == value %} active{% endif %}" 
+                                data-value="{{ value | escape }}" data-option-position="{{ option.position }}"
+                                style="background-color: {{ value | handleize | replace: '-', '' }};"
+                                aria-label="Select {{ value }}"></button>
+                      {% endfor %}
+                    </div>
+                    
+                  {% elsif option.name == 'Size' %}
+                    <div class="size-buttons">
+                      {% for value in option.values %}
+                        <button type="button" class="size-btn{% if option.selected_value == value %} active{% endif %}" 
+                                data-value="{{ value | escape }}" data-option-position="{{ option.position }}">{{ value }}</button>
+                      {% endfor %}
+                    </div>
+                    <button type="button" class="size-guide-link" onclick="document.getElementById('size-guide-modal').classList.add('is-active')">Size Guide</button>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% endunless %}
+          
+          <input type="hidden" name="id" value="{{ current_variant.id }}">
+          
+          {% comment %} Quantity {% endcomment %}
+          <div class="quantity-selector">
+            <label for="Quantity">Quantity</label>
+            <div class="quantity-input-wrapper">
+              <button type="button" class="quantity-btn quantity-minus" onclick="this.nextElementSibling.value = Math.max(1, parseInt(this.nextElementSibling.value) - 1)">-</button>
+              <input type="number" id="Quantity" name="quantity" value="1" min="1" class="quantity-input">
+              <button type="button" class="quantity-btn quantity-plus" onclick="this.previousElementSibling.value = parseInt(this.previousElementSibling.value) + 1">+</button>
+            </div>
+          </div>
+          
+          {% comment %} Add to Cart {% endcomment %}
+          <div class="product-actions">
+            <button type="submit" name="add" class="btn btn-primary btn-add-to-cart" {% unless current_variant.available %}disabled{% endunless %}>
+              {% if current_variant.available %}Add to Cart - {{ current_variant.price | money }}{% else %}Sold Out{% endif %}
+            </button>
+            {{ form | payment_button }}
+          </div>
+          
+        {% endform %}
+        
+        {% comment %} Stock Status {% endcomment %}
+        <div class="stock-status {% if current_variant.available %}in-stock{% else %}out-of-stock{% endif %}">
+          {% if current_variant.available %}✓ In Stock - Ships within 24 hours{% else %}✗ Out of Stock{% endif %}
+        </div>
+        
+        {% comment %} Tabs {% endcomment %}
+        <div class="product-tabs">
+          <div class="accordion-item">
+            <button type="button" class="accordion-header" onclick="this.nextElementSibling.classList.toggle('is-open')">Description ▼</button>
+            <div class="accordion-content"><div class="accordion-inner">{{ product.description }}</div></div>
+          </div>
+          <div class="accordion-item">
+            <button type="button" class="accordion-header" onclick="this.nextElementSibling.classList.toggle('is-open')">Shipping & Returns ▼</button>
+            <div class="accordion-content"><div class="accordion-inner">
+              <p><strong>Shipping:</strong></p>
+              <ul><li>Free standard shipping on orders over £50</li><li>Standard shipping: £3.99 (7-21 days)</li></ul>
+              <p><strong>Returns:</strong></p>
+              <ul><li>30-day hassle-free returns</li><li>Items must be unworn with original tags</li></ul>
+            </div></div>
+          </div>
+        </div>
+        
+      </div>
+    </div>
+    
+  </div>
+</section>
+
+{% comment %} Size Guide Modal {% endcomment %}
+<div class="modal" id="size-guide-modal">
+  <div class="modal-overlay" onclick="this.parentElement.classList.remove('is-active')"></div>
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Size Guide</h2>
+      <button type="button" class="modal-close" onclick="document.getElementById('size-guide-modal').classList.remove('is-active')">✕</button>
+    </div>
+    <div class="modal-body">
+      <table class="size-guide-table">
+        <tr><th>Size</th><th>Bust</th><th>Waist</th><th>Hip</th></tr>
+        <tr><td>S</td><td>32-34"</td><td>26-28"</td><td>34-36"</td></tr>
+        <tr><td>M</td><td>34-36"</td><td>28-30"</td><td>36-38"</td></tr>
+        <tr><td>L</td><td>36-38"</td><td>30-32"</td><td>38-40"</td></tr>
+        <tr><td>XL</td><td>38-40"</td><td>32-34"</td><td>40-42"</td></tr>
+        <tr><td>XXL</td><td>40-42"</td><td>34-36"</td><td>42-44"</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% comment %} CSS Styles {% endcomment %}
+<style>
+  .product-section { padding: 2rem 0; }
+  .product-container { max-width: 1400px; margin: 0 auto; padding: 0 1.5rem; }
+  
+  .breadcrumb { margin-bottom: 1.5rem; font-size: 0.875rem; }
+  .breadcrumb ol { display: flex; gap: 0.5rem; list-style: none; padding: 0; margin: 0; }
+  .breadcrumb a { color: #666; text-decoration: none; }
+  .breadcrumb .current { color: #333; font-weight: 500; }
+  
+  .product-grid { display: grid; grid-template-columns: 1fr; gap: 3rem; }
+  @media (min-width: 992px) { .product-grid { grid-template-columns: 1fr 1fr; } }
+  
+  .product-gallery { position: sticky; top: 2rem; height: fit-content; }
+  .gallery-main { position: relative; border-radius: 1rem; overflow: hidden; background: #f5f5f5; }
+  .main-image-wrapper { position: relative; aspect-ratio: 3/4; }
+  .main-image { width: 100%; height: 100%; object-fit: cover; }
+  
+  .product-badges { position: absolute; top: 1rem; left: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+  .badge { padding: 0.375rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+  .badge-sale { background: #ef4444; color: white; }
+  .badge-bestseller { background: #d46747; color: white; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
+  
+  .gallery-thumbnails { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; margin-top: 1rem; }
+  .thumbnail { aspect-ratio: 1; border-radius: 0.5rem; overflow: hidden; border: 2px solid transparent; cursor: pointer; padding: 0; background: none; }
+  .thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+  .thumbnail.active { border-color: #d46747; }
+  
+  .product-info { display: flex; flex-direction: column; gap: 1.5rem; }
+  .reviews-summary { display: flex; align-items: center; gap: 0.75rem; }
+  .star-rating { color: #fbbf24; font-size: 1.25rem; }
+  .reviews-count { font-size: 0.875rem; color: #666; }
+  
+  .product-title { font-size: 2rem; font-weight: 700; line-height: 1.2; margin: 0; }
+  @media (min-width: 768px) { .product-title { font-size: 2.5rem; } }
+  
+  .product-price { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .current-price { font-size: 1.875rem; font-weight: 700; color: #d46747; }
+  .compare-price { font-size: 1.25rem; color: #999; text-decoration: line-through; }
+  .savings-badge { padding: 0.25rem 0.5rem; background: #fee2e2; color: #dc2626; font-size: 0.75rem; font-weight: 700; border-radius: 0.25rem; }
+  
+  .trust-badges { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .trust-badge { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background: #f0f4f0; border-radius: 0.5rem; font-size: 0.875rem; color: #556b4d; }
+  
+  .product-short-description { color: #666; line-height: 1.6; }
+  
+  .variant-selectors { display: flex; flex-direction: column; gap: 1.5rem; }
+  .option-selector { display: flex; flex-direction: column; gap: 0.75rem; }
+  .option-label { font-weight: 600; color: #333; }
+  .option-value { font-weight: 400; color: #666; }
+  
+  .color-swatches { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .color-swatch { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 2px solid #e5e5e5; cursor: pointer; transition: all 0.3s ease; }
+  .color-swatch:hover { transform: scale(1.1); }
+  .color-swatch.active { border-color: #d46747; box-shadow: 0 0 0 2px white, 0 0 0 4px #d46747; }
+  
+  .size-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .size-btn { min-width: 3rem; height: 3rem; padding: 0 1rem; border: 2px solid #e5e5e5; border-radius: 0.5rem; background: white; font-weight: 500; cursor: pointer; transition: all 0.3s ease; }
+  .size-btn:hover { border-color: #d46747; }
+  .size-btn.active { background: #d46747; border-color: #d46747; color: white; }
+  .size-guide-link { margin-top: 0.5rem; padding: 0; background: none; border: none; color: #d46747; text-decoration: underline; cursor: pointer; font-size: 0.875rem; }
+  
+  .quantity-selector { display: flex; flex-direction: column; gap: 0.5rem; }
+  .quantity-selector label { font-weight: 600; color: #333; }
+  .quantity-input-wrapper { display: flex; align-items: center; border: 2px solid #e5e5e5; border-radius: 0.5rem; width: fit-content; }
+  .quantity-btn { width: 2.75rem; height: 2.75rem; display: flex; align-items: center; justify-content: center; background: none; border: none; cursor: pointer; color: #666; font-size: 1.25rem; }
+  .quantity-btn:hover { background: #f5f5f5; }
+  .quantity-input { width: 3.5rem; height: 2.75rem; text-align: center; border: none; border-left: 2px solid #e5e5e5; border-right: 2px solid #e5e5e5; font-weight: 600; font-size: 1rem; }
+  
+  .product-actions { display: flex; flex-direction: column; gap: 0.75rem; }
+  .btn { padding: 1rem 2rem; border-radius: 0.5rem; font-weight: 600; font-size: 1rem; cursor: pointer; transition: all 0.3s ease; border: none; }
+  .btn-primary { background: linear-gradient(135deg, #d46747 0%, #c44d2f 100%); color: white; }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(196, 77, 47, 0.4); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  
+  .stock-status { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 0.5rem; font-weight: 500; }
+  .stock-status.in-stock { background: #dcfce7; color: #15803d; }
+  .stock-status.out-of-stock { background: #fee2e2; color: #dc2626; }
+  
+  .product-tabs { border-top: 1px solid #e5e5e5; }
+  .accordion-item { border-bottom: 1px solid #e5e5e5; }
+  .accordion-header { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 1rem 0; background: none; border: none; font-size: 1rem; font-weight: 600; color: #333; cursor: pointer; text-align: left; }
+  .accordion-content { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+  .accordion-content.is-open { max-height: 1000px; }
+  .accordion-inner { padding-bottom: 1.5rem; color: #666; line-height: 1.6; }
+  
+  .modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s ease; }
+  .modal.is-active { opacity: 1; visibility: visible; }
+  .modal-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
+  .modal-content { position: relative; background: white; border-radius: 1rem; max-width: 600px; width: 90%; max-height: 90vh; overflow: auto; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1.5rem; border-bottom: 1px solid #e5e5e5; }
+  .modal-header h2 { font-size: 1.5rem; font-weight: 700; margin: 0; }
+  .modal-close { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: none; background: #f5f5f5; cursor: pointer; font-size: 1.25rem; }
+  .modal-body { padding: 1.5rem; }
+  
+  .size-guide-table { width: 100%; border-collapse: collapse; }
+  .size-guide-table th, .size-guide-table td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #e5e5e5; }
+  .size-guide-table th { background: #f5f5f5; font-weight: 600; }
+</style>
+
+{% comment %} JavaScript {% endcomment %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Thumbnail click
+  document.querySelectorAll('.thumbnail').forEach(thumb => {
+    thumb.addEventListener('click', function() {
+      const mainImg = document.getElementById('ProductMainImage');
+      mainImg.style.opacity = '0';
+      setTimeout(() => {
+        mainImg.src = this.dataset.imageSrc;
+        mainImg.style.opacity = '1';
+      }, 200);
+      document.querySelectorAll('.thumbnail').forEach(t => t.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+  
+  // Color swatches
+  document.querySelectorAll('.color-swatch').forEach(swatch => {
+    swatch.addEventListener('click', function() {
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+      this.classList.add('active');
+      this.closest('.option-selector').querySelector('.option-value').textContent = this.dataset.value;
+    });
+  });
+  
+  // Size buttons
+  document.querySelectorAll('.size-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      this.closest('.option-selector').querySelector('.option-value').textContent = this.dataset.value;
+    });
+  });
+});
+</script>
